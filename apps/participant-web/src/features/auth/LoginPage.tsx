@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { loginSchema, type LoginInput, useAuthStore } from '@gathergrid/shared';
-import { FormField, Input, PasswordInput, Button, Card, useToast } from '@gathergrid/ui';
+import { FormField, Input, PasswordInput, Button, Card, useToast, MockLoginSelector, type MockAccount } from '@gathergrid/ui';
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuthStore();
@@ -11,6 +11,7 @@ export const LoginPage: React.FC = () => {
   const location = useLocation();
   const toast = useToast();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [loadingRole, setLoadingRole] = useState<string | null>(null);
 
   const {
     register,
@@ -35,13 +36,27 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleQuickDemo = () => {
-    setValue('email', 'participant@gathergrid.com');
-    setValue('password', 'password123');
+  const handleSelectMockAccount = async (account: MockAccount, autoSubmit: boolean) => {
+    setValue('email', account.email, { shouldValidate: true });
+    setValue('password', account.password, { shouldValidate: true });
+
+    if (autoSubmit) {
+      setErrorMsg(null);
+      setLoadingRole(account.role);
+      try {
+        await login({ email: account.email, password: account.password });
+        toast.success(`Logged in as ${account.name} (${account.label})`);
+        navigate(from, { replace: true });
+      } catch (err: unknown) {
+        setErrorMsg(err instanceof Error ? err.message : 'Login failed. Please check credentials.');
+      } finally {
+        setLoadingRole(null);
+      }
+    }
   };
 
   return (
-    <div style={{ maxWidth: '420px', margin: '4rem auto 2rem', padding: '0 1rem' }}>
+    <div style={{ maxWidth: '440px', margin: '4rem auto 2rem', padding: '0 1rem' }}>
       <Card variant="flat" padding="lg">
         <h2 style={{ marginBottom: '0.5rem', textAlign: 'center' }}>Log In to GatherGrid</h2>
         <p style={{ fontSize: '14px', color: 'var(--gg-color-muted)', textAlign: 'center', marginBottom: '1.5rem' }}>
@@ -67,14 +82,16 @@ export const LoginPage: React.FC = () => {
             <Link to="/forgot-password" style={{ fontSize: '12px' }}>Forgot password?</Link>
           </div>
 
-          <Button type="submit" variant="primary" fullWidth isLoading={isSubmitting}>
+          <Button type="submit" variant="primary" fullWidth isLoading={isSubmitting || Boolean(loadingRole)}>
             Log In
           </Button>
-
-          <Button type="button" variant="outline" fullWidth onClick={handleQuickDemo}>
-            Quick Fill Demo User
-          </Button>
         </form>
+
+        <MockLoginSelector
+          activeRole="participant"
+          loadingRole={loadingRole}
+          onSelect={handleSelectMockAccount}
+        />
 
         <div style={{ marginTop: '1.5rem', textAlign: 'center', fontSize: '14px', color: 'var(--gg-color-muted)' }}>
           Don't have an account? <Link to="/register">Sign up</Link>

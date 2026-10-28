@@ -188,3 +188,8 @@ export type { SidebarNavProps, NavItem } from './layout/SidebarNav';
 
 export { PageHeader } from './layout/PageHeader';
 export type { PageHeaderProps } from './layout/PageHeader';
+
+// Demo & Mocking
+export { MockLoginSelector, DEFAULT_MOCK_ACCOUNTS } from './components/MockLogin/index.js';
+export type { MockAccount, MockLoginSelectorProps } from './components/MockLogin/index.js';
+

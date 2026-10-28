@@ -18,6 +18,8 @@
     "test:e2e": "playwright test",
     "test:coverage": "npm run test:ci --workspaces --if-present",
     "audit": "npm audit --audit-level=high",
+    "seed": "npm run seed -w server",
+    "seed:reset": "npm run seed:reset -w server",
     "dev:server": "npm run dev -w server",
     "dev:participant": "npm run dev -w apps/participant-web",
     "dev:organizer": "npm run dev -w apps/organizer-web",

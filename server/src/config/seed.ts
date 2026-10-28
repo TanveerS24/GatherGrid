@@ -6,12 +6,22 @@ import { TeamModel } from '../modules/activities/team.model.js';
 import { ActivityFormat, ActivityStatus, JoinMode, RegistrationStatus, UserRole } from '@gathergrid/shared';
 import { logger } from '../common/logger.js';
 
-export async function seedDatabase(): Promise<void> {
+export async function seedDatabase(force = false): Promise<void> {
   try {
     const activityCount = await ActivityModel.countDocuments();
-    if (activityCount > 0) {
+    if (activityCount > 0 && !force) {
       // DB already seeded
       return;
+    }
+
+    if (force) {
+      logger.info('Force reseed requested: clearing existing collections...');
+      await Promise.all([
+        UserModel.deleteMany({}),
+        ActivityModel.deleteMany({}),
+        TeamModel.deleteMany({}),
+        RegistrationModel.deleteMany({}),
+      ]);
     }
 
     logger.info('Populating database with seed accounts, activities, teams, and registrations...');

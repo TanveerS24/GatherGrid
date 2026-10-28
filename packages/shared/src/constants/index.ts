@@ -66,3 +66,36 @@ export const CATEGORY_SLUGS = [
   'social',
   'career',
 ] as const;
+
+/** Pre-configured demo / mock login credentials matching the seeded database */
+export const DEMO_CREDENTIALS = {
+  participant: {
+    role: 'participant',
+    name: 'Jordan Taylor',
+    email: 'participant@gathergrid.com',
+    password: 'UserPass123!',
+    label: 'Participant',
+    description: 'Casual city explorer',
+    emoji: '🏃',
+  },
+  organizer: {
+    role: 'organizer',
+    name: 'Sarah Jenkins',
+    email: 'host.sarah@bayareaoutdoors.com',
+    password: 'HostPass123!',
+    label: 'Organizer',
+    description: 'Bay Area Outdoor Club host',
+    emoji: '🎪',
+  },
+  admin: {
+    role: 'admin',
+    name: 'Platform Admin',
+    email: 'admin@gathergrid.com',
+    password: 'AdminPass123!',
+    totp: '123456',
+    label: 'Admin',
+    description: 'Staff & trust moderator',
+    emoji: '🛡️',
+  },
+} as const;
+

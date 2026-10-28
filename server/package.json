@@ -12,7 +12,9 @@
     "lint": "eslint src/",
     "test": "vitest run",
     "test:ci": "vitest run --coverage",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "seed": "tsx --env-file=.env src/scripts/seed.ts",
+    "seed:reset": "tsx --env-file=.env src/scripts/seed.ts --reset"
   },
   "dependencies": {
     "@gathergrid/shared": "*",

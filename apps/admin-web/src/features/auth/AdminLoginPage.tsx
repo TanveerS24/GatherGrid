@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { loginSchema, type LoginInput, useAuthStore } from '@gathergrid/shared';
-import { FormField, Input, PasswordInput, Button, Card, useToast } from '@gathergrid/ui';
+import { FormField, Input, PasswordInput, Button, Card, useToast, MockLoginSelector, type MockAccount } from '@gathergrid/ui';
 
 export const AdminLoginPage: React.FC = () => {
   const { login } = useAuthStore();
@@ -13,6 +13,7 @@ export const AdminLoginPage: React.FC = () => {
   const [totpStep, setTotpStep] = useState(false);
   const [totpCode, setTotpCode] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [loadingRole, setLoadingRole] = useState<string | null>(null);
 
   const {
     register,
@@ -43,15 +44,31 @@ export const AdminLoginPage: React.FC = () => {
     }
   };
 
-  const handleQuickDemo = () => {
-    setValue('email', 'admin@gathergrid.com');
-    setValue('password', 'password123');
-    setTotpStep(true);
-    setTotpCode('123456');
+  const handleSelectMockAccount = async (account: MockAccount, autoSubmit: boolean) => {
+    setValue('email', account.email, { shouldValidate: true });
+    setValue('password', account.password, { shouldValidate: true });
+    if (account.totp) {
+      setTotpStep(true);
+      setTotpCode(account.totp);
+    }
+
+    if (autoSubmit) {
+      setErrorMsg(null);
+      setLoadingRole(account.role);
+      try {
+        await login({ email: account.email, password: account.password });
+        toast.success(`Logged in as ${account.name} (${account.label})`);
+        navigate(from, { replace: true });
+      } catch (err: unknown) {
+        setErrorMsg(err instanceof Error ? err.message : 'Authentication failed');
+      } finally {
+        setLoadingRole(null);
+      }
+    }
   };
 
   return (
-    <div style={{ maxWidth: '420px', margin: '4rem auto', padding: '0 1rem' }}>
+    <div style={{ maxWidth: '440px', margin: '4rem auto', padding: '0 1rem' }}>
       <Card variant="flat" padding="lg">
         <h2 style={{ marginBottom: '0.25rem', textAlign: 'center' }}>Staff Administration</h2>
         <p style={{ fontSize: '14px', color: 'var(--gg-color-muted)', textAlign: 'center', marginBottom: '1.5rem' }}>
@@ -75,7 +92,7 @@ export const AdminLoginPage: React.FC = () => {
                 <PasswordInput placeholder="Admin password" {...register('password')} />
               </FormField>
 
-              <Button type="submit" variant="primary" fullWidth isLoading={isSubmitting}>
+              <Button type="submit" variant="primary" fullWidth isLoading={isSubmitting || Boolean(loadingRole)}>
                 Continue to 2FA Verification
               </Button>
             </>
@@ -90,7 +107,7 @@ export const AdminLoginPage: React.FC = () => {
                 />
               </FormField>
 
-              <Button type="submit" variant="primary" fullWidth isLoading={isSubmitting}>
+              <Button type="submit" variant="primary" fullWidth isLoading={isSubmitting || Boolean(loadingRole)}>
                 Verify & Enter Console
               </Button>
 
@@ -99,11 +116,13 @@ export const AdminLoginPage: React.FC = () => {
               </Button>
             </>
           )}
-
-          <Button type="button" variant="outline" fullWidth onClick={handleQuickDemo}>
-            Quick Fill Demo Staff
-          </Button>
         </form>
+
+        <MockLoginSelector
+          activeRole="admin"
+          loadingRole={loadingRole}
+          onSelect={handleSelectMockAccount}
+        />
       </Card>
     </div>
   );

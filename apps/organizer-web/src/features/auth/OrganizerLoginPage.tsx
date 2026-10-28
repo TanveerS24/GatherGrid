@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { loginSchema, type LoginInput, useAuthStore } from '@gathergrid/shared';
-import { FormField, Input, PasswordInput, Button, Card, useToast } from '@gathergrid/ui';
+import { FormField, Input, PasswordInput, Button, Card, useToast, MockLoginSelector, type MockAccount } from '@gathergrid/ui';
 
 export const OrganizerLoginPage: React.FC = () => {
   const { login } = useAuthStore();
@@ -11,6 +11,7 @@ export const OrganizerLoginPage: React.FC = () => {
   const location = useLocation();
   const toast = useToast();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [loadingRole, setLoadingRole] = useState<string | null>(null);
 
   const {
     register,
@@ -35,13 +36,27 @@ export const OrganizerLoginPage: React.FC = () => {
     }
   };
 
-  const handleQuickDemo = () => {
-    setValue('email', 'organizer@gathergrid.com');
-    setValue('password', 'password123');
+  const handleSelectMockAccount = async (account: MockAccount, autoSubmit: boolean) => {
+    setValue('email', account.email, { shouldValidate: true });
+    setValue('password', account.password, { shouldValidate: true });
+
+    if (autoSubmit) {
+      setErrorMsg(null);
+      setLoadingRole(account.role);
+      try {
+        await login({ email: account.email, password: account.password });
+        toast.success(`Logged in as ${account.name} (${account.label})`);
+        navigate(from, { replace: true });
+      } catch (err: unknown) {
+        setErrorMsg(err instanceof Error ? err.message : 'Login failed. Please check credentials.');
+      } finally {
+        setLoadingRole(null);
+      }
+    }
   };
 
   return (
-    <div style={{ maxWidth: '420px', margin: '4rem auto', padding: '0 1rem' }}>
+    <div style={{ maxWidth: '440px', margin: '4rem auto', padding: '0 1rem' }}>
       <Card variant="flat" padding="lg">
         <h2 style={{ marginBottom: '0.25rem', textAlign: 'center' }}>Organizer Portal</h2>
         <p style={{ fontSize: '14px', color: 'var(--gg-color-muted)', textAlign: 'center', marginBottom: '1.5rem' }}>
@@ -63,14 +78,16 @@ export const OrganizerLoginPage: React.FC = () => {
             <PasswordInput placeholder="Enter password" {...register('password')} />
           </FormField>
 
-          <Button type="submit" variant="primary" fullWidth isLoading={isSubmitting}>
+          <Button type="submit" variant="primary" fullWidth isLoading={isSubmitting || Boolean(loadingRole)}>
             Log In to Portal
           </Button>
-
-          <Button type="button" variant="outline" fullWidth onClick={handleQuickDemo}>
-            Quick Fill Demo Host
-          </Button>
         </form>
+
+        <MockLoginSelector
+          activeRole="organizer"
+          loadingRole={loadingRole}
+          onSelect={handleSelectMockAccount}
+        />
 
         <div style={{ marginTop: '1.5rem', textAlign: 'center', fontSize: '14px', color: 'var(--gg-color-muted)' }}>
           New organizer? <Link to="/register">Create free host account</Link>
