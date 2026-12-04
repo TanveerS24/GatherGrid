@@ -2,12 +2,23 @@ import mongoose from 'mongoose';
 import { logger } from '../common/logger.js';
 import { env } from './env.js';
 
-let listenersRegistered = false;
-let connectionPromise: Promise<typeof mongoose> | null = null;
+interface MongooseCache {
+  listenersRegistered: boolean;
+  connectionPromise: Promise<typeof mongoose> | null;
+}
+
+const globalForMongoose = globalThis as typeof globalThis & {
+  __gathergridMongoose?: MongooseCache;
+};
+
+const cache: MongooseCache = (globalForMongoose.__gathergridMongoose ??= {
+  listenersRegistered: false,
+  connectionPromise: null,
+});
 
 /**
  * Connect to MongoDB, reusing any active or in-flight connection across serverless invocations.
- * Never logs the actual MONGODB_URI.
+ * Caches connection state on globalThis and never logs the actual MONGODB_URI.
  */
 export async function connectDatabase(): Promise<void> {
   if (!env.MONGODB_URI) {
@@ -20,8 +31,8 @@ export async function connectDatabase(): Promise<void> {
     return;
   }
 
-  if (!listenersRegistered) {
-    listenersRegistered = true;
+  if (!cache.listenersRegistered) {
+    cache.listenersRegistered = true;
     mongoose.connection.on('connected', () => {
       logger.info({ stage: 'db_lifecycle', state: 'connected' }, 'MongoDB connected');
     });
@@ -35,19 +46,19 @@ export async function connectDatabase(): Promise<void> {
     });
   }
 
-  if (!connectionPromise) {
+  if (!cache.connectionPromise) {
     logger.info({ stage: 'db_connect', status: 'connecting' }, 'Initializing MongoDB connection');
-    connectionPromise = mongoose
+    cache.connectionPromise = mongoose
       .connect(env.MONGODB_URI, {
         serverSelectionTimeoutMS: 5000,
         maxPoolSize: 10,
       })
       .finally(() => {
-        connectionPromise = null;
+        cache.connectionPromise = null;
       });
   }
 
-  await connectionPromise;
+  await cache.connectionPromise;
 }
 
 /**

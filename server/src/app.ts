@@ -1,108 +1,61 @@
-import express from 'express';
-import cors from 'cors';
-import helmet from 'helmet';
-import mongoSanitize from 'express-mongo-sanitize';
-import cookieParser from 'cookie-parser';
-import { env } from './config/env.js';
-import { logger } from './common/logger.js';
-import { requestIdMiddleware, errorHandler, notFoundHandler } from './common/middleware/index.js';
-import { healthRoutes } from './modules/health/health.routes.js';
-import { authRoutes } from './modules/auth/auth.routes.js';
-import { geoRoutes } from './modules/geo/geo.routes.js';
-import { activitiesRoutes } from './modules/activities/activities.routes.js';
-import { registrationsRoutes } from './modules/registrations/registrations.routes.js';
-import { organizersRoutes } from './modules/organizers/organizers.routes.js';
+import { createApp } from './appFactory.js';
+import { isEnvValid, envValidationError } from './config/env.js';
+import { connectDatabase } from './config/db.js';
+import { logger, logStartupConfigReport } from './common/logger.js';
 
-export interface CreateAppOptions {
-  beforeRoutes?: express.RequestHandler;
-}
-
-function getAllowedCorsOrigins(): string[] {
-  const configured = env.CORS_ORIGINS.split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  // In production, do not rely on localhost defaults; include Vercel deployment URLs if present.
-  const origins =
-    env.NODE_ENV === 'production'
-      ? configured.filter((origin) => !origin.includes('localhost') && !origin.includes('127.0.0.1'))
-      : configured;
-
-  if (process.env.VERCEL_URL) {
-    origins.push(`https://${process.env.VERCEL_URL}`);
-  }
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-    origins.push(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
-  }
-
-  return Array.from(new Set(origins));
-}
+logStartupConfigReport();
 
 /**
- * Create and configure the Express application.
- * Separated from server.ts so it can be imported by tests or serverless entrypoints without starting a listener.
+ * Default Express application export for Vercel serverless runtime (/var/task/app.js).
+ * Connects lazily to MongoDB per request (reusing globalThis cached connection)
+ * and never calls app.listen() or process.exit().
  */
-export function createApp(options?: CreateAppOptions): express.Application {
-  const app = express();
-  app.set('trust proxy', 1);
+const app = createApp({
+  beforeRoutes: async (req, res, next) => {
+    if (req.path === '/health' || req.path === '/api/health' || req.path === '/api/v1/health') {
+      return next();
+    }
 
-  // ── Security ──────────────────────────────────────────
-  app.use(helmet());
-  const allowedOrigins = getAllowedCorsOrigins();
-  app.use(
-    cors({
-      origin: allowedOrigins,
-      credentials: true,
-    }),
-  );
-  app.use(mongoSanitize());
-
-  // ── Parsing ───────────────────────────────────────────
-  app.use(express.json({ limit: '1mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-  app.use(cookieParser());
-
-  // ── Request ID ────────────────────────────────────────
-  app.use(requestIdMiddleware);
-
-  // ── HTTP Request/Response Structured Logging ──────────
-  app.use((req, res, next) => {
-    const start = Date.now();
-    res.on('finish', () => {
-      if (req.originalUrl === '/health' || req.originalUrl === '/ready') {
-        return;
-      }
-      logger.info(
+    if (!isEnvValid()) {
+      logger.error(
         {
+          stage: 'serverless_config_check',
           requestId: req.id,
-          method: req.method,
-          url: req.originalUrl,
-          statusCode: res.statusCode,
-          durationMs: Date.now() - start,
+          errorCategory: 'CONFIGURATION_ERROR',
+          errorMessage: envValidationError,
         },
-        'HTTP request completed',
+        'Request rejected: server environment configuration is incomplete',
       );
-    });
-    next();
-  });
+      res.status(503).json({
+        status: 'error',
+        code: 'CONFIGURATION_ERROR',
+        message: 'Server configuration is incomplete',
+        requestId: String(req.id),
+      });
+      return;
+    }
 
-  // ── Pre-route Hook (e.g. serverless DB connection) ───
-  if (options?.beforeRoutes) {
-    app.use(options.beforeRoutes);
-  }
+    try {
+      await connectDatabase();
+      next();
+    } catch (err) {
+      logger.error(
+        {
+          stage: 'serverless_db_connect',
+          requestId: req.id,
+          errorCategory: 'DATABASE_ERROR',
+          err,
+        },
+        'Database connection failed in serverless handler',
+      );
+      res.status(503).json({
+        status: 'error',
+        code: 'DATABASE_UNAVAILABLE',
+        message: 'Database is currently unavailable',
+        requestId: String(req.id),
+      });
+    }
+  },
+});
 
-  // ── Routes ────────────────────────────────────────────
-  app.use(healthRoutes);
-  app.use('/api', healthRoutes);
-  app.use('/api/v1/auth', authRoutes);
-  app.use('/api/v1/geo', geoRoutes);
-  app.use('/api/v1/activities', activitiesRoutes);
-  app.use('/api/v1/registrations', registrationsRoutes);
-  app.use('/api/v1/organizers', organizersRoutes);
-
-  // ── 404 + Error Handler ───────────────────────────────
-  app.use(notFoundHandler);
-  app.use(errorHandler);
-
-  return app;
-}
+export default app;

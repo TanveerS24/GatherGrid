@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import { createApp } from '../../../app.js';
+import { createApp } from '../../../appFactory.js';
 import { connectTestDatabase, clearTestDatabase, disconnectTestDatabase } from '../../helpers/dbHelper.js';
 import { createTestUser, getAuthHeader } from '../../helpers/authHelper.js';
 import { createTestActivity, createTestTeam } from '../../helpers/factories.js';

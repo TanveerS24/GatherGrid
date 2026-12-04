@@ -1,4 +1,4 @@
-import { createApp } from './app.js';
+import { createApp } from './appFactory.js';
 import { env, isEnvValid, envValidationError, connectDatabase, disconnectDatabase } from './config/index.js';
 import { seedDatabase } from './config/seed.js';
 import { logger, logStartupConfigReport } from './common/logger.js';
@@ -56,4 +56,6 @@ async function bootstrap(): Promise<void> {
   }
 }
 
-bootstrap();
+if (!process.env.VERCEL) {
+  bootstrap();
+}

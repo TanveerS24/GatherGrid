@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
-import { createApp } from '../../../app.js';
+import { createApp } from '../../../appFactory.js';
 import { connectTestDatabase, disconnectTestDatabase } from '../../helpers/dbHelper.js';
 
 describe('Geo Suggest & Reverse Geocoding Endpoints (Integration)', () => {

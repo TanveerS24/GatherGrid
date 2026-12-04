@@ -6,10 +6,11 @@ import { logger } from '../../common/logger.js';
 import { authService } from './auth.service.js';
 
 const COOKIE_NAME = 'session_token';
+const sameSiteSetting = (process.env.COOKIE_SAME_SITE as 'lax' | 'none' | 'strict' | undefined) || 'lax';
 const cookieOptions = {
   httpOnly: true,
-  sameSite: 'lax' as const,
-  secure: env.NODE_ENV === 'production',
+  sameSite: sameSiteSetting,
+  secure: env.NODE_ENV === 'production' || sameSiteSetting === 'none',
   path: '/',
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 };

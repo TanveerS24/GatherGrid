@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { envSchema } from '@gathergrid/shared';
-import { createApp } from '../../../app.js';
+import { createApp } from '../../../appFactory.js';
 import { env } from '../../../config/env.js';
 import { connectTestDatabase, clearTestDatabase, disconnectTestDatabase } from '../../helpers/dbHelper.js';
 
@@ -174,10 +174,12 @@ describe('Auth & Production Diagnostics (Integration)', () => {
     }
   });
 
-  it('exposes sanitized diagnostic info at GET /api/health', async () => {
+  it('exposes sanitized diagnostic info at GET /api/health and GET /api/v1/health', async () => {
     const res = await request(app).get('/api/health');
+    const v1Res = await request(app).get('/api/v1/health');
 
     expect(res.status).toBe(200);
+    expect(v1Res.status).toBe(200);
     expect(res.body.status).toBe('ok');
     expect(res.body.service).toBe('gathergrid-server');
     expect(res.body.db).toBe('connected');
