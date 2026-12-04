@@ -1,0 +1,72 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "participant-web": {
+      "root": "apps/participant-web",
+      "framework": "vite"
+    },
+    "organizer-web": {
+      "root": "apps/organizer-web",
+      "framework": "vite"
+    },
+    "admin-web": {
+      "root": "apps/admin-web",
+      "framework": "vite"
+    },
+    "server": {
+      "root": "server",
+      "framework": "express",
+      "entrypoint": "src/vercel.ts"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/health",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/ready",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/admin",
+      "destination": {
+        "service": "admin-web"
+      }
+    },
+    {
+      "source": "/admin/(.*)",
+      "destination": {
+        "service": "admin-web"
+      }
+    },
+    {
+      "source": "/organizer",
+      "destination": {
+        "service": "organizer-web"
+      }
+    },
+    {
+      "source": "/organizer/(.*)",
+      "destination": {
+        "service": "organizer-web"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "participant-web"
+      }
+    }
+  ]
+}

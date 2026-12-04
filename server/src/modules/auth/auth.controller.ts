@@ -9,6 +9,7 @@ const cookieOptions = {
   httpOnly: true,
   sameSite: 'lax' as const,
   secure: env.NODE_ENV === 'production',
+  path: '/',
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 };
 
@@ -27,7 +28,12 @@ export async function handleLogin(req: Request, res: Response): Promise<void> {
 }
 
 export async function handleLogout(_req: Request, res: Response): Promise<void> {
-  res.clearCookie(COOKIE_NAME);
+  res.clearCookie(COOKIE_NAME, {
+    httpOnly: cookieOptions.httpOnly,
+    sameSite: cookieOptions.sameSite,
+    secure: cookieOptions.secure,
+    path: cookieOptions.path,
+  });
   res.status(200).json({ status: 'ok', data: { success: true } });
 }
 

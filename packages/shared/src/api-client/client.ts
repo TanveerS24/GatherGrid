@@ -35,7 +35,8 @@ export async function request<T>(
   options: RequestInit = {}
 ): Promise<T> {
   const isBrowser = typeof globalThis !== 'undefined' && 'window' in globalThis;
-  const defaultBase = !isBrowser ? 'http://localhost:4000' : '';
+  const viteApiBase = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL;
+  const defaultBase = !isBrowser ? 'http://localhost:4000' : viteApiBase || '';
   const customGlobal = globalThis as typeof globalThis & { __API_BASE_URL__?: string };
   const baseUrl = customGlobal.__API_BASE_URL__ || defaultBase;
   const url = endpoint.startsWith('http') ? endpoint : `${baseUrl}${endpoint}`;

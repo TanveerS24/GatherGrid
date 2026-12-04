@@ -2,23 +2,43 @@ import mongoose from 'mongoose';
 import { logger } from '../common/logger.js';
 import { env } from './env.js';
 
+let listenersRegistered = false;
+let connectionPromise: Promise<typeof mongoose> | null = null;
+
 /**
- * Connect to MongoDB. Logs connection events. Called once at boot.
+ * Connect to MongoDB, reusing any active or in-flight connection across serverless invocations.
  */
 export async function connectDatabase(): Promise<void> {
-  mongoose.connection.on('connected', () => {
-    logger.info('MongoDB connected');
-  });
+  if (mongoose.connection.readyState === 1) {
+    return;
+  }
 
-  mongoose.connection.on('disconnected', () => {
-    logger.warn('MongoDB disconnected');
-  });
+  if (!listenersRegistered) {
+    listenersRegistered = true;
+    mongoose.connection.on('connected', () => {
+      logger.info('MongoDB connected');
+    });
 
-  mongoose.connection.on('error', (err) => {
-    logger.error({ err }, 'MongoDB connection error');
-  });
+    mongoose.connection.on('disconnected', () => {
+      logger.warn('MongoDB disconnected');
+    });
 
-  await mongoose.connect(env.MONGODB_URI);
+    mongoose.connection.on('error', (err) => {
+      logger.error({ err }, 'MongoDB connection error');
+    });
+  }
+
+  if (!connectionPromise) {
+    connectionPromise = mongoose
+      .connect(env.MONGODB_URI, {
+        serverSelectionTimeoutMS: 5000,
+      })
+      .finally(() => {
+        connectionPromise = null;
+      });
+  }
+
+  await connectionPromise;
 }
 
 /**

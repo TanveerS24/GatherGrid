@@ -13,18 +13,45 @@ import { activitiesRoutes } from './modules/activities/activities.routes.js';
 import { registrationsRoutes } from './modules/registrations/registrations.routes.js';
 import { organizersRoutes } from './modules/organizers/organizers.routes.js';
 
+export interface CreateAppOptions {
+  beforeRoutes?: express.RequestHandler;
+}
+
+function getAllowedCorsOrigins(): string[] {
+  const configured = env.CORS_ORIGINS.split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  // In production, do not rely on localhost defaults; include Vercel deployment URLs if present.
+  const origins =
+    env.NODE_ENV === 'production'
+      ? configured.filter((origin) => !origin.includes('localhost') && !origin.includes('127.0.0.1'))
+      : configured;
+
+  if (process.env.VERCEL_URL) {
+    origins.push(`https://${process.env.VERCEL_URL}`);
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    origins.push(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+  }
+
+  return Array.from(new Set(origins));
+}
+
 /**
  * Create and configure the Express application.
- * Separated from server.ts so it can be imported by tests without starting a listener.
+ * Separated from server.ts so it can be imported by tests or serverless entrypoints without starting a listener.
  */
-export function createApp(): express.Application {
+export function createApp(options?: CreateAppOptions): express.Application {
   const app = express();
+  app.set('trust proxy', 1);
 
   // ── Security ──────────────────────────────────────────
   app.use(helmet());
+  const allowedOrigins = getAllowedCorsOrigins();
   app.use(
     cors({
-      origin: env.CORS_ORIGINS.split(',').map((s) => s.trim()),
+      origin: allowedOrigins,
       credentials: true,
     }),
   );
@@ -47,6 +74,11 @@ export function createApp(): express.Application {
     logger.info(`${req.method} ${req.originalUrl}`);
     next();
   });
+
+  // ── Pre-route Hook (e.g. serverless DB connection) ───
+  if (options?.beforeRoutes) {
+    app.use(options.beforeRoutes);
+  }
 
   // ── Routes ────────────────────────────────────────────
   app.use(healthRoutes);
