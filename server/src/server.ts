@@ -1,13 +1,19 @@
 import { createApp } from './app.js';
-import { env, connectDatabase, disconnectDatabase } from './config/index.js';
+import { env, isEnvValid, envValidationError, connectDatabase, disconnectDatabase } from './config/index.js';
 import { seedDatabase } from './config/seed.js';
-import { logger } from './common/logger.js';
+import { logger, logStartupConfigReport } from './common/logger.js';
 
 /**
  * Bootstrap the server: connect to DB, start listening, handle graceful shutdown.
  */
 async function bootstrap(): Promise<void> {
   try {
+    logStartupConfigReport();
+    if (!isEnvValid()) {
+      logger.fatal({ error: envValidationError }, 'Invalid environment configuration');
+      process.exit(1);
+    }
+
     await connectDatabase();
     await seedDatabase();
 

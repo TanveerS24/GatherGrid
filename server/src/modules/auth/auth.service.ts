@@ -3,6 +3,7 @@ import jwt, { type SignOptions } from 'jsonwebtoken';
 import type { RegisterInput, LoginInput, AuthUser } from '@gathergrid/shared';
 import { env } from '../../config/env.js';
 import { AppError } from '../../common/errors/index.js';
+import { logger } from '../../common/logger.js';
 import { authRepository, toAuthUser } from './auth.repository.js';
 import type { IUser } from './user.model.js';
 
@@ -53,22 +54,38 @@ export class AuthService {
 
   async login(input: LoginInput): Promise<{ user: AuthUser; token: string }> {
     const userDoc = await authRepository.findByEmail(input.email);
+    logger.info(
+      { stage: 'login_db_lookup', userFound: Boolean(userDoc), userId: userDoc?._id.toString() },
+      'Login user lookup completed',
+    );
     if (!userDoc) {
       throw AppError.unauthorized('Invalid email or password');
     }
 
     const isMatch = await bcrypt.compare(input.password, userDoc.passwordHash);
+    logger.info(
+      { stage: 'login_password_verify', userId: userDoc._id.toString(), passwordMatched: isMatch },
+      'Login password verification completed',
+    );
     if (!isMatch) {
       throw AppError.unauthorized('Invalid email or password');
     }
 
     const user = toAuthUser(userDoc);
     const token = this.generateToken({ userId: user.id, role: user.role });
+    logger.info(
+      { stage: 'login_token_generate', userId: user.id, tokenGenerated: Boolean(token) },
+      'Login JWT generated',
+    );
     return { user, token };
   }
 
   async getMe(userId: string): Promise<AuthUser> {
     const userDoc = await authRepository.findById(userId);
+    logger.info(
+      { stage: 'me_db_lookup', userId, userFound: Boolean(userDoc) },
+      'Get current user lookup completed',
+    );
     if (!userDoc) {
       throw AppError.unauthorized('User session not found');
     }

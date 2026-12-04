@@ -65,13 +65,24 @@ export function createApp(options?: CreateAppOptions): express.Application {
   // ── Request ID ────────────────────────────────────────
   app.use(requestIdMiddleware);
 
-  // ── HTTP Endpoint Logging ─────────────────────────────
-  app.use((req, _res, next) => {
-    // Skip health checks to keep logs clean
-    if (req.originalUrl === '/health' || req.originalUrl === '/ready') {
-      return next();
-    }
-    logger.info(`${req.method} ${req.originalUrl}`);
+  // ── HTTP Request/Response Structured Logging ──────────
+  app.use((req, res, next) => {
+    const start = Date.now();
+    res.on('finish', () => {
+      if (req.originalUrl === '/health' || req.originalUrl === '/ready') {
+        return;
+      }
+      logger.info(
+        {
+          requestId: req.id,
+          method: req.method,
+          url: req.originalUrl,
+          statusCode: res.statusCode,
+          durationMs: Date.now() - start,
+        },
+        'HTTP request completed',
+      );
+    });
     next();
   });
 
@@ -82,6 +93,7 @@ export function createApp(options?: CreateAppOptions): express.Application {
 
   // ── Routes ────────────────────────────────────────────
   app.use(healthRoutes);
+  app.use('/api', healthRoutes);
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/geo', geoRoutes);
   app.use('/api/v1/activities', activitiesRoutes);

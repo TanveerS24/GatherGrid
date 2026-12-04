@@ -17,7 +17,7 @@
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc --emitDeclarationOnly && esbuild src/index.ts --bundle --platform=neutral --format=esm --packages=external --outfile=dist/index.js --sourcemap",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src/",
     "test": "vitest run",

@@ -61,11 +61,11 @@ export async function request<T>(
   try {
     response = await fetch(url, config);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Network request failed';
+    const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
     throw new ApiError({
       status: 0,
       code: 'NETWORK_ERROR',
-      message,
+      message: `Unable to reach the server. Please check your connection.${detail}`,
       requestId,
     });
   }
@@ -103,11 +103,50 @@ export async function request<T>(
   const body = (isJson ? await response.json() : null) as Record<string, unknown> | null;
 
   if (!response.ok) {
+    const resolvedRequestId =
+      (typeof body?.requestId === 'string' && body.requestId) ||
+      response.headers.get('x-request-id') ||
+      requestId;
+
+    const defaultCode =
+      response.status === 401
+        ? 'UNAUTHORIZED'
+        : response.status === 403
+          ? 'FORBIDDEN'
+          : response.status === 400 || response.status === 422
+            ? 'VALIDATION_ERROR'
+            : response.status === 503
+              ? 'SERVICE_UNAVAILABLE'
+              : response.status >= 500
+                ? 'SERVER_ERROR'
+                : 'API_ERROR';
+
+    const code = (typeof body?.code === 'string' && body.code) || defaultCode;
+
+    let message: string;
+    if (response.status >= 500) {
+      const safeBase =
+        response.status === 503
+          ? 'Service temporarily unavailable (503). Please try again shortly.'
+          : `Server error (${response.status}). Please try again later.`;
+      message = `${safeBase} (Ref: ${resolvedRequestId})`;
+    } else if (typeof body?.message === 'string' && body.message) {
+      message = body.message;
+    } else if (response.status === 401) {
+      message = 'Authentication required or invalid credentials.';
+    } else if (response.status === 403) {
+      message = 'You do not have permission to perform this action.';
+    } else if (response.status === 400 || response.status === 422) {
+      message = 'Please check your input and try again.';
+    } else {
+      message = response.statusText || `Request failed (${response.status})`;
+    }
+
     throw new ApiError({
       status: response.status,
-      code: (body?.code as string) || (response.status === 401 ? 'UNAUTHORIZED' : response.status === 403 ? 'FORBIDDEN' : 'API_ERROR'),
-      message: (body?.message as string) || response.statusText || 'Request failed',
-      requestId: response.headers.get('x-request-id') || requestId,
+      code,
+      message,
+      requestId: resolvedRequestId,
       details: body?.details,
     });
   }
