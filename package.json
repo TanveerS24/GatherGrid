@@ -29,7 +29,7 @@
     "dev:all": "concurrently -n \"server,participant,organizer,admin\" -c \"green,cyan,magenta,yellow\" \"npm run dev:server\" \"npm run dev:participant\" \"npm run dev:organizer\" \"npm run dev:admin\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "prepare": "husky"
+    "prepare": "husky && npm run build -w @gathergrid/shared"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.0",
