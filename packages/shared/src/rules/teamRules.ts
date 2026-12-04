@@ -37,7 +37,7 @@ export function electSuccessorLeader<T extends TeamMemberLike>(
   const remaining = members.filter((m) => m.userId !== currentLeaderId);
   if (remaining.length === 0) return null;
   // Second person to join (which is the first person in remaining array) becomes leader
-  return remaining[0];
+  return remaining[0] ?? null;
 }
 
 export function isTeamLockActive(
