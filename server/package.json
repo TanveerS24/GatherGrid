@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file=.env src/server.ts",
-    "build": "npm run build -w @gathergrid/shared && tsc",
+    "build": "npm run build -w @gathergrid/shared && tsc && node -e \"import('node:fs').then(fs => fs.writeFileSync('dist/package.json', JSON.stringify({ type: 'module' }, null, 2)))\"",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src/",
