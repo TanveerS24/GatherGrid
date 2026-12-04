@@ -16,7 +16,7 @@
     "server": {
       "root": "server",
       "framework": "express",
-      "entrypoint": "src/vercel.ts"
+      "entrypoint": "dist/vercel.js"
     }
   },
   "rewrites": [
